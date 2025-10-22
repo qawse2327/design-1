@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>Mirrorcle Try-On</title>
+  <style>
+    body { background:#000; color:white; text-align:center; }
+    video { width:350px; margin-top:10px; display:none; }
+    #preview img { width:350px; }
+    .grid img { width:120px; cursor:pointer; }
+    button { margin:5px; padding:10px 15px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <h1>Mirrorcle Try-On</h1>
+
+  <button onclick="startCamera()">카메라 시작</button>
+  <button onclick="capture()">1초 뒤 촬영</button>
+  <p id="status"></p>
+  <video id="video" autoplay></video>
+  <canvas id="canvas" style="display:none;"></canvas>
+  <div id="preview"></div>
+
+  <h2>상의 선택</h2>
+  <div class="grid">
+    {% for top in tops %}
+      <img src="{{ top }}" onclick="selectItem('top', '{{ top }}', event)">
+    {% endfor %}
+  </div>
+
+  <h2>하의 선택</h2>
+  <div class="grid">
+    {% for bottom in bottoms %}
+      <img src="{{ bottom }}" onclick="selectItem('bottom', '{{ bottom }}', event)">
+    {% endfor %}
+  </div>
+
+  <button onclick="tryon('top')">상의 합성</button>
+  <button onclick="tryon('bottom')">하의 합성</button>
+  <button onclick="tryon('both')">전체 합성</button>
+
+  <div id="result"></div>
+
+<script>
+let video = document.getElementById("video");
+let canvas = document.getElementById("canvas");
+let selectedTop = null, selectedBottom = null;
+
+function startCamera(){
+  navigator.mediaDevices.getUserMedia({video:true}).then(stream=>{
+    video.srcObject = stream;
+    video.style.display = "block";
+  });
+}
+
+function capture(){
+  document.getElementById("status").innerText = "1초 뒤 촬영...";
+  setTimeout(()=>{
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0); // ✅ 회전 없음
+    let image = canvas.toDataURL("image/jpeg");
+    document.getElementById("preview").innerHTML = `<img src="${image}">`;
+    fetch("/upload", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({image})
+    });
+  },1000);
+}
+
+function selectItem(type, path, e){
+  if(type=="top") selectedTop = path;
+  else selectedBottom = path;
+}
+
+async function tryon(mode){
+  let res = await fetch("/tryon", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({top:selectedTop,bottom:selectedBottom,mode})
+  });
+  let data = await res.json();
+  document.getElementById("result").innerHTML = `<img src="${data.result}" width="350">`;
+}
+</script>
+</body>
+</html>
